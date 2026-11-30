@@ -248,17 +248,6 @@ def save_contracts(html):
         print("Warning: contracts table not found; contracts.csv not written")
         return
     df.to_csv(DATA / "contracts.csv", index=False)
-    # small sample of raw cell classes, to verify option parsing against the live page
-    try:
-        from lxml import html as lh
-        tbl = (lh.fromstring(html).xpath('//table[@id="player-contracts"]') or [None])[0]
-        if tbl is not None:
-            lines = [" | ".join(f"{c.get('data-stat')}:{c.get('class')}" for c in tr.xpath("./th|./td"))
-                     for tr in tbl.xpath("./tbody/tr")[:40]]
-            (CACHE).mkdir(parents=True, exist_ok=True)
-            (CACHE / "contracts_classes.txt").write_text("\n".join(lines), encoding="utf-8")
-    except Exception:
-        pass
     print(f"contracts.csv: {len(df)} players, seasons {seasons[0]}..{seasons[-1]}")
 
 
