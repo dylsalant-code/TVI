@@ -1,7 +1,7 @@
 """
 TVI (Total Value Index) auto-updater.
 Scrapes Basketball-Reference, calculates TVI for every qualified player,
-and writes data/tvi_latest.csv + docs/index.html (the public rankings page).
+and writes data/tvi_latest.csv, data/contracts.csv, and docs/data/* for the TVI Hoops site.
 """
 import datetime as dt
 import io
@@ -192,10 +192,82 @@ def load_market(df):
     return scores.reindex(df.index).fillna(C.DEFAULT_MARKET_SCORE).clip(0, 100)
 
 
+OPTION_CLASSES = {"salary-pl": "PO", "salary-tm": "TO", "salary-et": "ETO"}
+
+
+def parse_contracts(html):
+    """Every player under contract: team, salary by season, option flags, guaranteed $.
+    Options come from the cell colors bbref uses (salary-pl / salary-tm / salary-et)."""
+    from lxml import html as lh
+    doc = lh.fromstring(html)
+    tables = doc.xpath('//table[@id="player-contracts"]') or doc.xpath("//table")
+    for tbl in tables:
+        heads = [h.text_content().strip() for h in tbl.xpath("./thead/tr[last()]/th")]
+        if "Player" not in heads:
+            continue
+        seasons = [h for h in heads if re.fullmatch(r"\d{4}-\d{2}", h)]
+        rows = []
+        for tr in tbl.xpath("./tbody/tr"):
+            if "thead" in (tr.get("class") or ""):
+                continue
+            cells = tr.xpath("./th|./td")
+            if len(cells) != len(heads):
+                continue
+            rec = {"Player": "", "Team": ""}
+            for h, c in zip(heads, cells):
+                txt = c.text_content().strip()
+                if h == "Player":
+                    rec["Player"] = txt.replace("*", "").strip()
+                elif h in ("Tm", "Team"):
+                    rec["Team"] = txt
+                elif h in seasons:
+                    amt = pd.to_numeric(re.sub(r"[$,]", "", txt), errors="coerce") if txt else np.nan
+                    rec[h] = amt
+                    cls = c.get("class") or ""
+                    opt = next((v for k, v in OPTION_CLASSES.items() if k in cls), "")
+                    if not opt and txt and pd.isna(amt):
+                        opt = txt[:12]  # e.g. "UFA" / "RFA" text, when shown
+                    rec[h + " opt"] = opt
+                elif h.lower().startswith("guar"):
+                    rec["Guaranteed"] = pd.to_numeric(re.sub(r"[$,]", "", txt), errors="coerce") if txt else np.nan
+            if rec["Player"] and rec["Player"] != "Player":
+                rows.append(rec)
+        if rows:
+            return pd.DataFrame(rows), seasons
+    return None, []
+
+
+def save_contracts(html):
+    """Writes data/contracts.csv — the website's cap sheets and trade machine read it."""
+    try:
+        df, seasons = parse_contracts(html)
+    except Exception as e:
+        print(f"Warning: contracts.csv not written ({e})")
+        return
+    if df is None or df.empty:
+        print("Warning: contracts table not found; contracts.csv not written")
+        return
+    df.to_csv(DATA / "contracts.csv", index=False)
+    # small sample of raw cell classes, to verify option parsing against the live page
+    try:
+        from lxml import html as lh
+        tbl = (lh.fromstring(html).xpath('//table[@id="player-contracts"]') or [None])[0]
+        if tbl is not None:
+            lines = [" | ".join(f"{c.get('data-stat')}:{c.get('class')}" for c in tr.xpath("./th|./td"))
+                     for tr in tbl.xpath("./tbody/tr")[:40]]
+            (CACHE).mkdir(parents=True, exist_ok=True)
+            (CACHE / "contracts_classes.txt").write_text("\n".join(lines), encoding="utf-8")
+    except Exception:
+        pass
+    print(f"contracts.csv: {len(df)} players, seasons {seasons[0]}..{seasons[-1]}")
+
+
 def load_salaries(year):
     html = fetch_html(f"{BASE}/contracts/players.html")
     if html is None:
         return pd.Series(dtype=float)
+    DATA.mkdir(parents=True, exist_ok=True)
+    save_contracts(html)
     t = pick_table(html, ["Player"])
     sal_cols = [c for c in t.columns if re.fullmatch(r"\d{4}-\d{2}", str(c))]
     if not sal_cols:
@@ -274,17 +346,43 @@ def main():
     out.to_csv(DATA / "tvi_latest.csv", index=False)
     out.to_csv(HIST / f"tvi_{today().isoformat()}.csv", index=False)
     write_html(out, year, po_year)
+    write_site_data(out, year, po_year)
     print(f"TVI updated: {len(out)} players, {season_label(year)} season. "
           f"#1: {out.iloc[0]['Player']} ({out.iloc[0]['TVI']})")
 
 
+def write_site_data(out, year, po_year):
+    """Copies today's data into docs/data so the TVI Hoops site (docs/index.html) can read it."""
+    site = DOCS / "data"
+    site.mkdir(parents=True, exist_ok=True)
+    out.to_csv(site / "tvi_latest.csv", index=False)
+    if (DATA / "contracts.csv").exists():
+        (site / "contracts.csv").write_text((DATA / "contracts.csv").read_text(encoding="utf-8"), encoding="utf-8")
+    # one small long-format file of every daily snapshot: Date,Player,Team,TVI
+    parts = []
+    for f in sorted(HIST.glob("tvi_*.csv")):
+        try:
+            h = pd.read_csv(f, usecols=["Player", "Team", "TVI"])
+        except Exception:
+            continue
+        h.insert(0, "Date", f.stem.replace("tvi_", ""))
+        parts.append(h)
+    if parts:
+        pd.concat(parts).to_csv(site / "tvi_history.csv", index=False)
+    meta = {"season": season_label(year), "updated": today().isoformat(),
+            "playoffs": season_label(po_year)}
+    (site / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
 def write_html(out, year, po_year):
+    """The original simple rankings table. Lives at docs/classic.html;
+    docs/index.html is the TVI Hoops site and is never overwritten."""
     DOCS.mkdir(parents=True, exist_ok=True)
     rows = json.loads(out.drop(columns=["salary"]).to_json(orient="records"))
     meta = {"season": season_label(year), "updated": today().strftime("%b %d, %Y"),
             "playoffs": season_label(po_year)}
     html = TEMPLATE.replace("__ROWS__", json.dumps(rows)).replace("__META__", json.dumps(meta))
-    (DOCS / "index.html").write_text(html, encoding="utf-8")
+    (DOCS / "classic.html").write_text(html, encoding="utf-8")
 
 
 TEMPLATE = """<!doctype html>
