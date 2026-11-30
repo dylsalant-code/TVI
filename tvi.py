@@ -334,7 +334,12 @@ def main():
     cur["TVI"] = (cur["base"] * mult).clip(0, 100)
 
     # Output
-    cols = ["Player", "Team", "Pos", "Age", "G"] + PILLARS + ["base", "contract_mult", "salary", "TVI"]
+    # raw season stats ride along for player pages (not used in the score itself)
+    STATS = ["MP", "PTS", "TRB", "AST", "STL", "BLK", "TS%", "BPM", "VORP", "WS/48"]
+    for c in STATS:
+        cur["s_" + c] = pd.to_numeric(cur[c], errors="coerce") if c in cur.columns else np.nan
+    cols = (["Player", "Team", "Pos", "Age", "G"] + PILLARS + ["base", "contract_mult", "salary", "TVI"]
+            + ["s_" + c for c in STATS])
     out = cur.reset_index()[[c for c in cols if c in cur.reset_index().columns]]
     out = out.sort_values("TVI", ascending=False).reset_index(drop=True)
     out.insert(0, "Rank", out.index + 1)
