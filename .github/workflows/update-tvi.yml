@@ -1,6 +1,8 @@
 name: Update TVI
 
 on:
+  push:
+    branches: [contracts-test]   # test branch only: run once when pushed
   schedule:
     - cron: "0 12 * * *"   # every day ~7-8am New York time (after last night's games)
   workflow_dispatch:        # adds a "Run workflow" button for manual runs
