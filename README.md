@@ -1,11 +1,31 @@
 # TVI — Total Value Index (auto-updating)
 
-Every morning, GitHub runs `tvi.py`, which pulls fresh stats from Basketball-Reference,
-recalculates TVI for every qualified NBA player, and publishes:
+## TVI Hoops website (`docs/`)
 
-- `data/tvi_latest.csv` — today's rankings
-- `data/history/` — a snapshot for every day (great for charts later)
-- `docs/index.html` — a public rankings page (search + sort)
+The site at `https://YOUR-USERNAME.github.io/tvi/` is a static app GitHub Pages serves straight from `docs/`.
+It reads the files `tvi.py` writes to `docs/data/` every morning, so it updates itself.
+
+| Page | What it does |
+|---|---|
+| Home | Big Board, salary-vs-value map, risers/fallers, bargains, trade ideas, league payrolls |
+| Rankings / Players | Sortable, filterable TVI table; every contracted player |
+| Player pages | Stats, pillars, TVI history, contract by year, fair value, comps, share card |
+| Teams | Front-office grades, team dashboards (strengths, spending, commitments) |
+| Cap Sheets | All 30 payrolls vs. cap/tax/aprons, team sheets with options, simulated sheet after a trade |
+| Trade Machine | 2–4 teams, picks, salary matching, aprons, Stepien Rule, TVI grade, trade finder |
+| Front Office | 2027 offseason sim: options, re-signings, trades, free agents, waivers, extensions |
+| Free Agency | 2027 class, contract builder, fair value, which teams can afford a deal |
+| Contracts | Best/worst value, max deals, commitments, upcoming FAs, extension candidates |
+| Community | Debates, polls, trade board, fan top 10s (Supabase; see SETUP-COMMUNITY.md) |
+| Market / Cap Challenge / Lab | TVI stock ticker + watchlist, daily budget puzzle, re-weight TVI yourself |
+
+Files: `docs/index.html` (layout + styles), `docs/engine.js` (all math: cap rules, trades, signings, TVI recompute),
+`docs/core.js` (data, charts, share cards, routing), `docs/views-*.js` (pages), `docs/community.js` (Supabase),
+`docs/config.js` (site URL + community keys). The pipeline never touches these; its old simple table is `docs/classic.html`.
+
+**Each July:** update `RULES` at the top of `docs/engine.js` with the new cap numbers.
+
+**Tests:** `python tests/test_offline.py` (pipeline) and `node tests/test_engine.js` (cap/trade/TVI math).
 
 ## One-time setup (~10 min)
 1. Create a free GitHub account and a new **public** repo called `tvi`.

@@ -53,10 +53,19 @@ def adv_html(df):
 
 
 def contracts_html():
-    t = pd.DataFrame({("Unnamed", "Player"): NAMES, ("Unnamed", "Tm"): "BOS",
-                      ("Salary", "2026-27"): [f"${int(x):,}" for x in rng.uniform(1e6, 55e6, len(NAMES))],
-                      ("Salary", "2027-28"): "$1"})
-    return t.to_html(index=False)
+    """Mimics bbref's contracts page: two header rows, option colors as cell classes."""
+    sal = rng.uniform(1e6, 55e6, len(NAMES))
+    body = []
+    for i, (n, s) in enumerate(zip(NAMES, sal)):
+        opt = ' class="right salary-pl"' if i % 7 == 0 else ' class="right salary-tm"' if i % 11 == 0 else ' class="right"'
+        body.append(f'<tr><th>{i+1}</th><td>{n}</td><td>{"BOS" if i % 2 else "LAL"}</td>'
+                    f'<td class="right">${int(s):,}</td><td{opt}>${int(s*1.05):,}</td>'
+                    f'<td class="right"></td><td class="right">${int(s*2):,}</td></tr>')
+        if i == 50:
+            body.append('<tr class="thead"><th>Rk</th><td>Player</td><td>Tm</td><td>2026-27</td><td>2027-28</td><td>2028-29</td><td>Guaranteed</td></tr>')
+    return ('<table id="player-contracts"><thead><tr><th colspan="3"></th><th colspan="3">Salary</th><th></th></tr>'
+            '<tr><th>Rk</th><th>Player</th><th>Tm</th><th>2026-27</th><th>2027-28</th><th>2028-29</th><th>Guaranteed</th></tr></thead>'
+            '<tbody>' + "".join(body) + '</tbody></table>')
 
 
 SEASONS = {2026: fake_season(82), 2027: fake_season(20)}
@@ -93,7 +102,17 @@ assert out["TVI"].between(0, 100).all()
 assert out["contract_mult"].between(0.85, 1.15).all()
 assert out["Player"].is_unique
 
-assert (tvi.DATA / "market_value.csv").exists() and (tvi.DOCS / "index.html").exists()
+assert (tvi.DATA / "market_value.csv").exists() and (tvi.DOCS / "classic.html").exists()
+assert not (tvi.DOCS / "index.html").exists(), "pipeline must never overwrite the TVI Hoops site"
+assert out["salary"].notna().sum() > 100, "salary join broke"
+
+con = pd.read_csv(tvi.DATA / "contracts.csv")
+assert len(con) == len(NAMES), len(con)
+assert {"Player", "Team", "2026-27", "2027-28", "2027-28 opt", "Guaranteed"} <= set(con.columns)
+assert (con["2027-28 opt"] == "PO").sum() > 0 and (con["2027-28 opt"] == "TO").sum() > 0
+assert con["2028-29"].isna().all() and con["Team"].isin(["BOS", "LAL"]).all()
+for f in ["tvi_latest.csv", "contracts.csv", "tvi_history.csv", "meta.json"]:
+    assert (tvi.DOCS / "data" / f).exists(), f
 print(out.head(5).to_string(index=False))
 
 # Offseason fallback: pretend it's Oct 5 2027 with no 2028 data yet
