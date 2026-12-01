@@ -12,7 +12,7 @@ Until you do this, the Community page runs in **preview mode**: everything works
 
 ## 3. Turn on email sign-in
 1. **Authentication → Providers → Email**: make sure it's enabled ("magic link" sign-in works out of the box).
-2. **Authentication → URL Configuration → Site URL**: set it to `https://dylsalant-code.github.io/tvi/`
+2. **Authentication → URL Configuration → Site URL**: set it to `https://dylsalant-code.github.io/TVI/`
    and add the same address under **Redirect URLs**.
 
 ## 4. Connect the site

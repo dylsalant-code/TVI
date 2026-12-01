@@ -2,7 +2,7 @@
 
 ## TVI Hoops website (`docs/`)
 
-The site at `https://YOUR-USERNAME.github.io/tvi/` is a static app GitHub Pages serves straight from `docs/`.
+The site at `https://YOUR-USERNAME.github.io/TVI/` is a static app GitHub Pages serves straight from `docs/`.
 It reads the files `tvi.py` writes to `docs/data/` every morning, so it updates itself.
 
 | Page | What it does |
@@ -32,7 +32,7 @@ Files: `docs/index.html` (layout + styles), `docs/engine.js` (all math: cap rule
 2. Upload everything in this folder (keep the `.github` folder — it's the scheduler).
 3. Repo **Settings → Pages** → Source: "Deploy from a branch" → `main` / `/docs` → Save.
 4. **Actions** tab → enable workflows → "Update TVI" → **Run workflow** to test it now.
-5. Your page lives at `https://YOUR-USERNAME.github.io/tvi/`
+5. Your page lives at `https://YOUR-USERNAME.github.io/TVI/`
 
 Want it in Google Sheets? Put this in cell A1 and it stays synced:
 `=IMPORTDATA("https://raw.githubusercontent.com/YOUR-USERNAME/tvi/main/data/tvi_latest.csv")`
